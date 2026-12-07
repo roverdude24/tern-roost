@@ -1484,7 +1484,7 @@ local function addToProject(cx, key, name)
 	local project = projectNamed(list, name)
 	if not project then
 		project = { name = name, folders = {} }
-		table.insert(list, 1, project)
+		table.insert(list, project)
 	end
 	table.insert(project.folders, key)
 	saveProjects(cx, list)
@@ -1556,7 +1556,7 @@ end
 local function newProject(cx)
 	askProjectName(cx, "New project name", nil, nil, function(nextCx, name)
 		local list = projectList()
-		table.insert(list, 1, { name = name, folders = {} })
+		table.insert(list, { name = name, folders = {} })
 		saveProjects(nextCx, list)
 		nextCx:toast("info", "Project created", "Right-click a folder › Add to project…")
 	end)
