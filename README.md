@@ -70,7 +70,7 @@ Done with a session? **Settle** it. It closes, and Roost remembers its folder, n
 
 ## Mission control
 
-![Mission control: every project's tasks on one board](docs/mission-control-0.4.0.png)
+![Mission control: every project's tasks on one board](docs/mission-control-0.5.0.png)
 
 Your agents post tasks to a board ([Vercel Board](https://vercel.com), the `vb` CLI). Mission control turns that board into a Kanban inside Tern. Open it with the list icon in the Roost header.
 
@@ -92,7 +92,7 @@ Chips above the board list your projects, the busiest first, each with its count
 
 ### Answer without switching apps
 
-![Mission control: answering a decision from the side panel](docs/mission-panel-0.4.0.png)
+![Mission control: answering a decision from the side panel](docs/mission-panel-0.5.0.png)
 
 Click a card and a panel opens beside the board with the full conversation. From there you can:
 
