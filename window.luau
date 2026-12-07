@@ -135,7 +135,8 @@ local function saveActivity(cx, liveIds)
 end
 
 -- ── Settled ─────────────────────────────────────────────────────────────
-local SETTLED_CAP = 200
+local SETTLED_CAP = 50
+local SETTLED_DAYS = 30
 -- The last known facts of each live session, so closing it from anywhere can
 -- still shelve it. Session id (string) → record.
 local known = {}
@@ -143,8 +144,15 @@ local known = {}
 local closing = {}
 local settledSeq = 0
 
+-- Settled keeps the newest SETTLED_CAP records from the last SETTLED_DAYS days.
 local function settledList()
-	return records("settled")
+	local list, kept = records("settled"), {}
+	local cutoff = os.time() - SETTLED_DAYS * 86400
+	for _, record in list do
+		if #kept < SETTLED_CAP and (record.settledAt or record.at or 0) >= cutoff then table.insert(kept, record) end
+	end
+	if #kept ~= #list then tern.kv.set("settled", kept) end
+	return kept
 end
 
 local function shelve(info)
@@ -152,6 +160,7 @@ local function shelve(info)
 	settledSeq += 1
 	local record = table.clone(info)
 	record.sid = tostring(os.time()) .. string.format("%03d", settledSeq % 1000)
+	record.settledAt = os.time()
 	table.insert(list, 1, record)
 	while #list > SETTLED_CAP do table.remove(list) end
 	tern.kv.set("settled", list)
@@ -336,13 +345,35 @@ local function projectNamed(list, name)
 	return nil
 end
 
--- Folders → sessions. Pinned folders come first, in the order pinned, and stay
--- even when empty; a session lives under the deepest pinned folder (or known
--- repository root or worktree) holding its directory, else under its own
--- directory. The rest follow by session count, then name; sessions with no
--- known directory close the list under "Other". A repository's linked
--- worktrees nest under its main folder.
+-- Pins were retired for projects: move any old pinned folders into a "Pinned" project, once.
+local function migratePins()
+	local pins = records("pinned")
+	if #pins == 0 or not Harness.computerName() then return end
+	local list = projectList()
+	local target = projectNamed(list, "Pinned")
+	for _, path in pins do
+		path = Folders.norm(path)
+		if path ~= "" and not projectOf(list, path) then
+			if not target then
+				target = { name = "Pinned", folders = {} }
+				table.insert(list, 1, target)
+			end
+			table.insert(target.folders, path)
+		end
+	end
+	if target and not pcall(writeProjects, list) then return end
+	tern.kv.set("pinned", nil)
+end
+
+-- Dead projects (no live session) opened by hand this run, and which projects were live at the last draw.
+local deadOpen, projectLive = {}, {}
+
+-- Folders → sessions. A session lives under the deepest project folder (or known repository
+-- root or worktree) holding its directory, else under its own directory. Folders follow by
+-- session count, then name; sessions with no known directory close the list under "Other".
+-- A repository's linked worktrees nest under its main folder.
 local function model(cx)
+	migratePins()
 	local home = Platform.home()
 	local now = os.time()
 	local snap = Harness.snapshot(cx)
@@ -353,12 +384,7 @@ local function model(cx)
 	for index, path in records("folder-order") do folderRank[path] = index end
 	for index, sid in records("session-order") do sessionRank[sid] = index end
 	local movingLabel = nil
-	local pinned = {}
-	for _, path in records("pinned") do
-		local norm = Folders.norm(path)
-		if norm ~= "" and not table.find(pinned, norm) then table.insert(pinned, norm) end
-	end
-	local owners = table.clone(pinned)
+	local owners = {}
 	hostsByName = {}
 	for _, host in cx.hosts:list() do
 		if host.kind == "remote" then hostsByName[string.lower(host.name)] = host.name end
@@ -392,7 +418,6 @@ local function model(cx)
 			local badge, role = badgeOf(path)
 			entry = {
 				path = path, prefix = prefix, name = name, other = other, badge = badge, role = role,
-				pinned = table.find(pinned, path) ~= nil, order = table.find(pinned, path) or 0,
 				collapsed = collapsed[path] == true, sessions = {}, children = {}, newest = 0,
 				moving = if moving and moving.folder == path then true else nil,
 			}
@@ -402,7 +427,6 @@ local function model(cx)
 		end
 		return entry
 	end
-	for _, path in pinned do group(path) end
 	-- Project folders stay listed with no sessions; a remote one is on its host even before it has any.
 	for _, project in projects do
 		for _, key in project.folders do
@@ -472,7 +496,7 @@ local function model(cx)
 			return a.id < b.id
 		end)
 	end
-	-- Linked worktrees nest under their repository's main folder (a pinned one stays top-level).
+	-- Linked worktrees nest under their repository's main folder.
 	local nested = {}
 	local function describe(entry, info, tree)
 		local source = info or tree
@@ -497,8 +521,7 @@ local function model(cx)
 					if not tree.is_main then
 						local path = Folders.norm(tree.path)
 						local child = byPath[path]
-						if child and child.pinned then child = nil
-						else
+						do
 							if not child then child = group(path) end
 							child.worktree = true
 							local own = gitInfoOf(path)
@@ -536,8 +559,6 @@ local function model(cx)
 		local ra, rb = folderRank[a.path], folderRank[b.path]
 		if (ra ~= nil) ~= (rb ~= nil) then return rb ~= nil end
 		if ra then return ra < rb end
-		if a.pinned ~= b.pinned then return a.pinned end
-		if a.pinned then return a.order < b.order end
 		if #a.sessions ~= #b.sessions then return #a.sessions > #b.sessions end
 		local x, y = string.lower(a.name), string.lower(b.name)
 		if x ~= y then return x < y end
@@ -548,8 +569,8 @@ local function model(cx)
 	local board = Mission.counts()
 	for _, project in projects do
 		local entry = {
-			name = project.name, folders = {}, total = 0, waiting = 0,
-			collapsed = collapsed["project:" .. project.name] == true,
+			name = project.name, folders = {}, total = 0, waiting = 0, working = 0,
+			showIdle = collapsed["idle:" .. project.name] == true,
 			board = board[string.lower(project.name)],
 			moving = if moving and moving.project == project.name then true else nil,
 		}
@@ -558,6 +579,8 @@ local function model(cx)
 			for _, session in folder.sessions do
 				entry.total += 1
 				if session.agent == "waiting" then entry.waiting += 1 end
+				if session.agent == "working" then entry.working += 1 end
+				if session.current then entry.current = true end
 			end
 			for _, child in folder.children do count(child) end
 		end
@@ -571,8 +594,21 @@ local function model(cx)
 				count(folder)
 			end
 		end
+		-- A dead project (no live session) folds itself; opening one by hand lasts until it goes live.
+		projectLive[project.name] = entry.total > 0
+		if entry.total > 0 then
+			deadOpen[project.name] = nil
+			entry.collapsed = collapsed["project:" .. project.name] == true
+		else
+			entry.collapsed = not deadOpen[project.name]
+		end
 		table.insert(projectRows, entry)
 	end
+	-- Live projects keep their saved order, above the dead ones.
+	local ordered = {}
+	for _, entry in projectRows do if entry.total > 0 then table.insert(ordered, entry) end end
+	for _, entry in projectRows do if entry.total == 0 then table.insert(ordered, entry) end end
+	projectRows = ordered
 	-- Every top-level folder in drawn order: project folders first, then loose ones.
 	local shown = {}
 	for _, entry in projectRows do
@@ -1206,40 +1242,16 @@ local function viewSettled(cx, sid)
 	end)
 end
 
-local function pinFolder(cx, path)
-	path = Folders.norm(path)
-	if not Folders.isLocal(path) then
-		report(cx, "Pick an absolute folder path.", "Folder not pinned")
-		return
-	end
-	local list = records("pinned")
-	if table.find(list, path) then
-		cx:toast("info", "Already pinned", notificationLabel(Folders.basename(path)))
-	else
-		table.insert(list, path)
-		tern.kv.set("pinned", list)
-		cx:toast("info", "Folder pinned", notificationLabel(Folders.basename(path)))
-	end
-	navigator(cx)
-end
-
-local function unpinFolder(cx, path)
-	local list = {}
-	for _, existing in records("pinned") do
-		if Folders.norm(existing) ~= path then table.insert(list, existing) end
-	end
-	tern.kv.set("pinned", list)
-	redraw(cx)
-end
-
-local function togglePin(cx, path)
-	if table.find(records("pinned"), path) then unpinFolder(cx, path) else pinFolder(cx, path) end
-end
-
 local function toggleCollapse(cx, path)
 	local collapsed = records("collapsed")
 	collapsed[path] = if collapsed[path] then nil else true
 	tern.kv.set("collapsed", collapsed)
+	redraw(cx)
+end
+
+local function toggleProject(cx, name)
+	if projectLive[name] then toggleCollapse(cx, "project:" .. name); return end
+	deadOpen[name] = if deadOpen[name] then nil else true
 	redraw(cx)
 end
 
@@ -1315,7 +1327,7 @@ local function newSessionOn(cx, host)
 			if isLocal and not remoteHost then
 				table.insert(items, {
 					label = Folders.short(group.path, home), icon = "folder",
-					detail = if group.pinned then "pinned" else nil, group = if group.pinned then "Pinned" else "In use",
+					detail = if group.inProject then "project" else nil, group = if group.inProject then "In a project" else "In use",
 					path = group.path,
 				})
 			elseif not isLocal and remoteHost == host.name then
@@ -1425,9 +1437,9 @@ local function removeWorktree(cx, path)
 	cx:pick({
 		items = {
 			{ label = "No, keep it", detail = path, answer = false },
-			{ label = "Yes, remove the worktree", detail = "Keeps its branch · " .. path, answer = true },
+			{ label = "Yes, delete the worktree", detail = "Keeps its branch · " .. path, answer = true },
 		},
-		placeholder = "Remove worktree " .. Folders.basename(path) .. "?",
+		placeholder = "Delete worktree " .. Folders.basename(path) .. "?",
 		action = "choose",
 	}):next(function(item, _err, nextCx)
 		if not nextCx or not item or item.answer ~= true then return end
@@ -1499,12 +1511,46 @@ local function chooseProject(cx, key)
 	end)
 end
 
-local function removeFromProject(cx, key)
-	local list = projectList()
-	local project = projectOf(list, key)
-	if not project then return end
-	table.remove(project.folders, table.find(project.folders, key))
-	saveProjects(cx, list)
+-- Remove a folder from Roost: out of its project, its idle sessions settled. Working, waiting and
+-- locked sessions keep running and keep it shown until they end. Never touches the disk.
+local function removeFolder(cx, path)
+	local _, data = allSessions(cx)
+	local function find(list)
+		for _, group in list do
+			if group.path == path then return group end
+			local child = find(group.children or {})
+			if child then return child end
+		end
+		return nil
+	end
+	local group = find(data.groups)
+	local idle, kept = {}, 0
+	for _, session in (if group then group.sessions else {}) do
+		if session.agent or session.locked then kept += 1 else table.insert(idle, session.id) end
+	end
+	local running = if kept > 0 then " · " .. kept .. " running " .. (if kept == 1 then "session keeps" else "sessions keep") .. " it shown" else ""
+	local function apply(nextCx)
+		local list = projectList()
+		local project = projectOf(list, path)
+		if project then
+			table.remove(project.folders, table.find(project.folders, path))
+			writeProjects(list)
+		end
+		for _, id in idle do pcall(closeNow, nextCx, id, true) end
+		nextCx:toast("info", "Folder removed", notificationLabel(Folders.basename(path)) .. running)
+		redraw(nextCx)
+	end
+	if #idle == 0 then apply(cx); return end
+	cx:pick({
+		items = {
+			{ label = "No, keep it", detail = path, answer = false },
+			{ label = "Yes, remove it", detail = "Settles " .. #idle .. " idle session" .. (if #idle == 1 then "" else "s") .. running, answer = true },
+		},
+		placeholder = "Remove " .. Folders.basename(path) .. " from Roost?", action = "choose",
+	}):next(function(item, _err, nextCx)
+		if not nextCx or not item or item.answer ~= true then return end
+		apply(nextCx)
+	end)
 end
 
 local function newProject(cx)
@@ -1661,7 +1707,7 @@ tern.on("canvas_action", function(ev, cx)
 			return true
 		elseif picked.folder and act == "collapse" and path then
 			if not placeFolder(picked.folder, path) then
-				cx:toast("info", "Folders stay in their project", "Use Add to project… or Remove from project.")
+				cx:toast("info", "Folders stay in their project", "Use Add to project… or Remove from Roost.")
 			end
 			return true
 		elseif picked.project and act == "project-toggle" and path then
@@ -1673,16 +1719,16 @@ tern.on("canvas_action", function(ev, cx)
 	elseif act == "new" then newSession(cx)
 	elseif act == "mission" then Mission.toggle(cx)
 	elseif act == "add" then
-		chooseFolder(cx, "Choose a folder to pin in Roost", pinFolder)
+		chooseFolder(cx, "Choose a folder to add to a project", chooseProject)
 	elseif act == "refresh" then refreshByHand(cx)
 	elseif act == "switch" then switchTo(cx, tonumber(value))
 	elseif act == "collapse" and path then toggleCollapse(cx, path)
 	elseif act == "folder-new" and path then openIn(cx, path)
 	elseif act == "folder-omp" and path then openIn(cx, path, "omp")
 	elseif act == "reveal" and path then reveal(cx, path)
-	elseif act == "pin" and path then togglePin(cx, path)
 	elseif act == "pr" and path then cx:open(path)
-	elseif act == "project-toggle" and path then toggleCollapse(cx, "project:" .. path)
+	elseif act == "project-toggle" and path then toggleProject(cx, path)
+	elseif act == "idle-toggle" and path then toggleCollapse(cx, "idle:" .. path)
 	elseif act == "project-new" and path then newSessionInProject(cx, path)
 	elseif act == "project-board" and path then openBoard(cx, path)
 	elseif act == "settled-toggle" then
@@ -1724,18 +1770,17 @@ tern.on("canvas_action", function(ev, cx)
 		elseif act == "Rename project" then renameProject(cx, name)
 		else deleteProject(cx, name) end
 	elseif act == "New session here" or act == "New omp session here" or act == "Reveal in Finder"
-		or act == "Pin folder" or act == "Unpin folder" or act == "New worktree session" or act == "Remove worktree"
-		or act == "Add to project…" or act == "Remove from project" then
+		or act == "New worktree session" or act == "Delete worktree…"
+		or act == "Add to project…" or act == "Remove from Roost" then
 		local folder = view.folderPath(ev.node)
 		if not folder then return true end
 		if act == "New session here" then openIn(cx, folder)
 		elseif act == "New omp session here" then openIn(cx, folder, "omp")
 		elseif act == "Reveal in Finder" then reveal(cx, folder)
 		elseif act == "New worktree session" then newWorktreeSession(cx, folder)
-		elseif act == "Remove worktree" then removeWorktree(cx, folder)
+		elseif act == "Delete worktree…" then removeWorktree(cx, folder)
 		elseif act == "Add to project…" then chooseProject(cx, folder)
-		elseif act == "Remove from project" then removeFromProject(cx, folder)
-		else togglePin(cx, folder) end
+		else removeFolder(cx, folder) end
 	else return false end
 	return true
 end)

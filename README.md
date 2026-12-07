@@ -40,23 +40,25 @@ A new session takes the title its agent gives itself. Start omp on a task and th
 - **`⌥J` / `⌥K`:** next or previous session.
 - **`⌥⇧1`–`⌥⇧9`:** jump straight to a session.
 - **Find session** in the header searches every session by name.
-- Hover a folder for one-click **new session**, **new omp session**, **Finder** and **pin**.
+- Hover a folder for one-click **new session**, **new omp session** and **Finder**.
 
 ### Your order, your way
 
-Pin the folders you use most, so they always stay at the top. To reorder, right-click a folder or session, choose **Move**, then click where it should go.
+Projects keep the folders you use most on screen; any other folder shows only while a session runs in it. To reorder, right-click a folder, session or project, choose **Move**, then click where it should go.
+
+Done with a folder? Right-click it › **Remove from Roost**. It leaves its project and its idle sessions are settled (Roost asks first); a session where an agent is working or waiting, or a locked one, keeps running and keeps the folder shown until it ends. Nothing on disk changes.
 
 ### Projects: one body of work, many folders and machines
 
 A project groups folders that belong together: several repositories, a drive folder and its matching folder on another computer. Right-click any folder, on any host, and choose **Add to project…** (or **New project…** from there). Its sessions follow it, including sessions in subfolders: the deepest folder you added wins, so `~/Developer` can be one project while `~/Developer/my-app` belongs to another.
 
-Projects sit above your other folders and stay listed even when nothing runs in them; a folder with no live session is dimmed. The header shows how many sessions are live and how many agents wait for you. If the project has the same name as a VinhLam Board project, it also shows that project's open work; click it to open Mission control filtered to it. Hover the header for `+` (a new session in one of its folders on this machine). Right-click it to rename, move or delete it; deleting only ungroups its folders.
+Each project header has a dot for its busiest session: blue when an agent waits for you, pulsing green while one works, a hollow ring when its sessions are all idle. It also counts live sessions, agents working and agents waiting. The project holding the session you're in has an accent bar. A project with no live session fades, folds itself and sinks below the live ones (click it to look inside); live projects keep the order you gave them. Inside a project, folders with no live session fold into one **N idle folders** line. If the project has the same name as a VinhLam Board project, its header also shows that project's open work; click it to open Mission control filtered to it. Hover the header for `+` (a new session in one of its folders on this machine). Right-click it to rename, move or delete it; deleting only ungroups its folders.
 
 Projects are shared between your machines. Roost keeps them in `~/.roost/projects.json` and, once a minute, trades that file with every connected host it can reach with `ssh <host name>` (key-based, no password prompt): the newer file wins. Folders keep the machine they belong to, so a folder on your PC shows as `vinhlam-pc:C:\…` on the Mac and as plain `C:\…` on the PC.
 
 ### Git, when you want it
 
-When a folder is a git repository, Roost adds a few small marks: the branch, an amber `●` for uncommitted changes, `↑`/`↓` for commits to push or pull, and the PR number (if `gh` is installed). Worktrees appear under their repository, and you can create or remove one from the right-click menu. Folders that aren't repositories work the same as always.
+When a folder is a git repository, Roost adds a few small marks: the branch, an amber `●` for uncommitted changes, `↑`/`↓` for commits to push or pull, and the PR number (if `gh` is installed). Worktrees appear under their repository; create one from the right-click menu, or **Delete worktree…** (keeps its branch). Folders that aren't repositories work the same as always.
 
 ### Works across machines
 
@@ -64,7 +66,7 @@ Connected to another computer with `tern remote`? Its sessions show up in the sa
 
 ### Settled: a shelf, not a trash can
 
-Done with a session? **Settle** it. It closes, and Roost remembers its folder, name and agent. Click **↶** later to bring it back; an omp session comes back with its conversation. Click the row itself to read that conversation without restoring it. This works for other machines too, as long as `ssh <host name>` reaches them from your Mac without a password. Sessions that end on their own land here too, so nothing gets lost.
+Done with a session? **Settle** it. It closes, and Roost remembers its folder, name and agent. Click **↶** later to bring it back; an omp session comes back with its conversation. Click the row itself to read that conversation without restoring it. This works for other machines too, as long as `ssh <host name>` reaches them from your Mac without a password. Sessions that end on their own land here too. Settled keeps the newest 50 from the last 30 days.
 
 ## Mission control
 
@@ -114,9 +116,9 @@ Mission control needs Node.js and a Board checkout at `~/Developer/vinhlam-board
 | Where | What you can do |
 | --- | --- |
 | Keys | `⌘⌥⇧L` show or hide the panel, `⌥J` / `⌥K` next / previous session, `⌥⇧1`–`⌥⇧9` session 1–9 |
-| Header | Mission control, Find session, New session, Add folder, Refresh |
-| Folder (hover) | pin, `+` new session, ✦ new omp session, Finder |
-| Folder (right-click) | New session, New omp session, Reveal in Finder, Pin or Unpin, Move, New worktree session, Remove worktree, Add to project…, Remove from project |
+| Header | Mission control, Find session, New session, Add folder to a project, Refresh |
+| Folder (hover) | `+` new session, ✦ new omp session, Finder |
+| Folder (right-click) | New session, New omp session, Reveal in Finder, Move, New worktree session, Delete worktree…, Add to project…, Remove from Roost |
 | Project (right-click) | New session in…, Rename project, Move, Delete project |
 | Session (right-click) | Rename, Move, New tab here, Lock or Unlock, Settle, Close |
 | Settled (right-click) | View, Restore, Forget |
@@ -126,6 +128,6 @@ Mission control needs Node.js and a Board checkout at `~/Developer/vinhlam-board
 
 - **Overseer:** Roost installs next to [Overseer](https://github.com/mmnavarr/overseer), but the two panels share one left column, so show one at a time.
 - **Run from source:** clone the repo and run `tern plugin link "$PWD"`. Roost reloads whenever you save a file.
-- **Your data stays local:** pins, order, panel width, activity times and Settled are kept in Tern's plugin store; projects in `~/.roost/projects.json`, copied only to your own hosts over ssh.
+- **Your data stays local:** order, panel width, activity times and Settled are kept in Tern's plugin store; projects in `~/.roost/projects.json`, copied only to your own hosts over ssh.
 - **Windows:** Roost runs in Tern on Windows too (folder picker, Explorer for *Reveal*, `C:\` paths). Mission control needs the VinhLam Board checked out on that machine.
 - **Credits:** forked from [mmnavarr/overseer](https://github.com/mmnavarr/overseer) (MIT, see `LICENSE`). The panel mechanics come from Overseer; folders, hosts, Settled and Mission control are new.

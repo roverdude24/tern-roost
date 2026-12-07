@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- One way to take a folder out: right-click › *Remove from Roost* on every folder (remote too). It leaves its project and its idle sessions are settled after one confirm; working, waiting and locked sessions keep running and keep the folder shown until they end. Replaces *Unpin folder* and *Remove from project*; *Remove worktree* is now *Delete worktree…*.
+- Pins are gone: projects are the only way to keep a folder on screen. Pinned folders move into a project named "Pinned" once, on first load. The header's *Add folder* asks which project.
+- Project headers show a status dot for their busiest session (waiting, working, all idle) and an `N working` count; the project holding your current session gets an accent bar. A project with no live session fades, folds itself and sinks below live ones. Idle folders inside a project fold into one *N idle folders* line.
+- Settled keeps the newest 50 records from the last 30 days (was 200, no age limit).
 - Projects: a named group of folders from any host (several repositories, a drive folder, the matching folder on another machine). Right-click a folder › *Add to project…* / *Remove from project*; palette *Roost: New project*. A folder is in at most one project; sessions follow their folder, and the deepest folder added wins, on remote hosts too (kv `projects`).
 - Projects sit above loose folders and stay listed when empty (idle folders dimmed). Header: live sessions, agents waiting, and, when a Board project has the same name, its open or need-you count (click: Mission control filtered to it). Right-click: *New session in…* (this Mac's folders), *Rename project*, *Move*, *Delete project* (ungroups only). Settled rows show their project.
 - Projects are shared between machines: stored in `~/.roost/projects.json` (machine-neutral `Machine:path` folders), traded every 60 s with each connected host reachable by `ssh <host name>`; the newer file wins. The kv `projects` key from the first build moves into the file once.

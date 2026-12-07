@@ -31,6 +31,28 @@
   gap: 2px;
   padding-bottom: 4px;
 }
+/* Folders outside every project, and Settled in the dock: each its own section under a divider. */
+[data-role='roost.loose'] {
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 2px solid color-mix(in srgb, var(--t4) 45%, transparent);
+}
+[data-role='roost.settled'] {
+  padding-top: 6px;
+  border-top: 2px solid color-mix(in srgb, var(--t4) 45%, transparent);
+}
+[data-role='roost.sectionHeader'] {
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 2px;
+}
+[data-role='roost.sectionName'] {
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t3);
+}
 [data-role='roost.worktree'] {
   margin-left: 12px;
 }
@@ -167,10 +189,13 @@
   flex-shrink: 0;
   font-size: 0.8em;
 }
-/* Status dot: grey idle, green pulsing while an agent works, blue when one waits for you. */
+/* Status dot: grey idle, green pulsing while an agent works, blue when one waits for you.
+   A project's dot is its busiest session; a hollow ring when its sessions are all idle. */
 [data-role='roost.dotIdle'],
 [data-role='roost.dotAgent'],
-[data-role='roost.dotWaiting'] {
+[data-role='roost.dotWaiting'],
+[data-role='roost.dotLive'],
+[data-role='roost.dotNone'] {
   width: 8px;
   height: 8px;
   min-width: 8px;
@@ -178,6 +203,9 @@
 }
 [data-role='roost.dotIdle'] {
   background: var(--t4);
+}
+[data-role='roost.dotLive'] {
+  box-shadow: inset 0 0 0 1.5px var(--t3);
 }
 [data-role='roost.dotAgent'] {
   background: var(--ok);
@@ -259,6 +287,31 @@
   flex-shrink: 0;
   font-size: 0.8em;
   color: light-dark(#0969da, #4493f8);
+}
+[data-role='roost.projectWorking'] {
+  flex-shrink: 0;
+  font-size: 0.8em;
+  color: var(--ok);
+}
+/* The project holding the session you're in. */
+[data-role='roost.projectHeader'][data-mark='current'] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* A project with no live session fades and folds itself until you open it. */
+[data-role='roost.project'][data-mark='dead'] {
+  opacity: 0.45;
+}
+[data-role='roost.project'][data-mark='dead']:hover {
+  opacity: 0.8;
+}
+[data-role='roost.idleToggle'] {
+  margin-left: 22px;
+  padding: 1px 4px;
+  text-align: left;
+  cursor: pointer;
+}
+[data-role='roost.idleToggle']:hover [data-role='roost.hint'] {
+  color: var(--t1);
 }
 /* A project folder with no live session stays listed, dimmed. */
 [data-role='roost.folderIdle'] {

@@ -162,35 +162,28 @@ function folderNode(group)
 		tip ..= "\n" .. facts
 	end
 	local menu
-	-- A folder on another machine: new sessions open on that host; Finder and pins only work on this Mac.
-	if group.remote and not group.other then
+	-- A folder on another machine: new sessions open on that host; Finder only works on this Mac.
+	if group.other then
+		menu = {}
+	elseif group.remote then
 		table.insert(header, iconButton("new", "plus", "folder-new=" .. hex, "New session in " .. group.path, "roost.hoverAct"))
 		table.insert(header, iconButton("omp", "sparkle", "folder-omp=" .. hex, "New session running omp in " .. group.path, "roost.hoverAct"))
 		menu = { "New session here", "New omp session here", "Move" }
-	elseif not group.other then
-		if group.pinned then
-			table.insert(header, iconButton("pin", "pin", "pin=" .. hex, "Unpin folder (it hides when it has no sessions)", "roost.pinOn"))
-		end
+	else
 		table.insert(header, iconButton("new", "plus", "folder-new=" .. hex, "New session in " .. group.path, "roost.hoverAct"))
 		table.insert(header, iconButton("omp", "sparkle", "folder-omp=" .. hex, "New session running omp in " .. group.path, "roost.hoverAct"))
 		table.insert(header, iconButton("reveal", "folder-open", "reveal=" .. hex, "Reveal in Finder", "roost.hoverAct"))
-		if not group.pinned and not group.worktree then
-			table.insert(header, iconButton("pin", "pin", "pin=" .. hex, "Pin folder (always shown)", "roost.hoverAct"))
-		end
 		menu = { "New session here", "New omp session here", "Reveal in Finder" }
 		if group.worktree then
-			table.insert(menu, "Remove worktree")
+			table.insert(menu, "Delete worktree…")
 		else
-			table.insert(menu, if group.pinned then "Unpin folder" else "Pin folder")
 			table.insert(menu, "Move")
 			if group.git then table.insert(menu, "New worktree session") end
 		end
 	end
 	-- Projects hold whole folders on any host; a worktree goes with its repository.
-	if menu and not group.worktree then
-		table.insert(menu, "Add to project…")
-		if group.inProject then table.insert(menu, "Remove from project") end
-	end
+	if not group.worktree and not group.other then table.insert(menu, "Add to project…") end
+	table.insert(menu, "Remove from Roost")
 	table.insert(header, text("age", group.age, "roost.age"))
 	local idle = group.inProject and #group.sessions == 0 and #(group.children or {}) == 0
 	local children = {
@@ -216,22 +209,35 @@ function folderNode(group)
 	}, children)
 end
 
--- A project: its folders on any host under one header with live and waiting counts and, when a
--- Board project shares its name, that project's open work (click: Mission control filtered to it).
+-- A project: its folders on any host under one header with a status dot (waiting, working, live, none),
+-- live/working/waiting counts and, when a Board project shares its name, that project's open work.
 local function projectNode(project)
 	local hex = Folders.hex(project.name)
 	local toggleTitle = (if project.collapsed then "Expand " else "Collapse ") .. project.name
+	local dotRole, dotTitle = "roost.dotNone", "No live session"
+	if project.waiting > 0 then
+		dotRole, dotTitle = "roost.dotWaiting", plural(project.waiting, "agent") .. " waiting for you"
+	elseif project.working > 0 then
+		dotRole, dotTitle = "roost.dotAgent", plural(project.working, "agent") .. " working"
+	elseif project.total > 0 then
+		dotRole, dotTitle = "roost.dotLive", plural(project.total, "live session") .. ", all idle"
+	end
 	local header = {
 		ui.el("button", {
 			key = "toggle", role = "roost.folderToggle", title = toggleTitle, aria = toggleTitle,
 			actions = { click = "project-toggle=" .. hex },
 		}, {
 			text("caret", if project.collapsed then "▸" else "▾", "roost.caret"),
+			ui.el("div", { key = "status", role = dotRole, title = dotTitle }),
 			text("name", project.name, "roost.projectName"),
 			text("count", tostring(project.total), "roost.count", { title = plural(project.total, "live session") }),
 		}),
 		ui.el("div", { key = "spacer", grow = 1 }),
 	}
+	if project.working > 0 then
+		table.insert(header, text("working", project.working .. " working", "roost.projectWorking",
+			{ title = plural(project.working, "agent") .. " working" }))
+	end
 	if project.waiting > 0 then
 		table.insert(header, text("waiting", project.waiting .. " waiting", "roost.projectWaiting",
 			{ title = plural(project.waiting, "agent") .. " waiting for you" }))
@@ -251,16 +257,35 @@ local function projectNode(project)
 		ui.node("row", {
 			key = "header", role = "roost.projectHeader",
 			actions = { menu = { "New session in…", "Rename project", "Move", "Delete project" } },
-			title = project.name, mark = if project.moving then "moving" else nil,
+			title = project.name,
+			mark = if project.moving then "moving" elseif project.current then "current" else nil,
 		}, header),
 	}
 	if not project.collapsed then
-		for _, group in ipairs(project.folders) do table.insert(children, folderNode(group)) end
+		-- Idle folders fold into one line; with no active folder they show as they are.
+		local active, idle = {}, {}
+		for _, group in ipairs(project.folders) do
+			local isIdle = #group.sessions == 0 and #(group.children or {}) == 0
+			table.insert(if isIdle then idle else active, group)
+		end
+		for _, group in ipairs(active) do table.insert(children, folderNode(group)) end
+		if #active > 0 and #idle > 0 then
+			local label = (if project.showIdle then "▾ " else "▸ ") .. plural(#idle, "idle folder")
+			table.insert(children, ui.el("button", {
+				key = "idle", role = "roost.idleToggle", title = label, aria = label,
+				actions = { click = "idle-toggle=" .. hex },
+			}, { text("label", label, "roost.hint") }))
+		end
+		if #active == 0 or project.showIdle then
+			for _, group in ipairs(idle) do table.insert(children, folderNode(group)) end
+		end
 		if #project.folders == 0 then
 			table.insert(children, text("empty", "No folders · right-click a folder › Add to project…", "roost.hint"))
 		end
 	end
-	return ui.node("col", { key = "p" .. hex, role = "roost.project" }, children)
+	return ui.node("col", {
+		key = "p" .. hex, role = "roost.project", mark = if project.total == 0 then "dead" else nil,
+	}, children)
 end
 
 local function settledNode(row)
@@ -294,7 +319,7 @@ local function settledSection(settled)
 				actions = { click = "settled-toggle" },
 			}, {
 				text("caret", if settled.open then "▾" else "▸", "roost.caret"),
-				text("name", "Settled", "roost.folderName"),
+				text("name", "Settled", "roost.sectionName"),
 				text("count", tostring(settled.count), "roost.count"),
 			}),
 		}),
@@ -326,7 +351,7 @@ function View.render(model)
 				if model.missionOpen then "roost.pinOn" else nil),
 			iconButton("find", "search", "find", "Find session"),
 			iconButton("new", "plus", "new", "New session"),
-			iconButton("add", "folder-plus", "add", "Add folder"),
+			iconButton("add", "folder-plus", "add", "Add folder to a project"),
 			iconButton("refresh", "refresh", "refresh", if model.spinning then "Refreshing…" else "Refresh",
 				"roost.iconButton", { busy = model.spinning }),
 		}),
@@ -338,8 +363,17 @@ function View.render(model)
 	for _, project in ipairs(model.projects) do
 		table.insert(children, projectNode(project))
 	end
+	-- Folders outside every project: their own section under a divider.
+	local loose = {}
 	for _, group in ipairs(model.groups) do
-		if not group.inProject then table.insert(children, folderNode(group)) end
+		if not group.inProject then table.insert(loose, folderNode(group)) end
+	end
+	if #loose > 0 then
+		table.insert(loose, 1, ui.node("row", { key = "header", role = "roost.sectionHeader" }, {
+			text("name", "No project", "roost.sectionName"),
+			text("count", tostring(#loose), "roost.count", { title = plural(#loose, "folder") .. " outside every project" }),
+		}))
+		table.insert(children, ui.node("col", { key = "loose", role = "roost.loose" }, loose))
 	end
 	return ui.node("col", { key = "roost", role = "roost.panel" }, children)
 end
