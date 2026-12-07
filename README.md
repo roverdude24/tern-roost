@@ -7,7 +7,7 @@ You have agents running in a dozen sessions, across several projects, maybe on t
 - **The Roost panel** sits on the left and lists every session, grouped by folder. One look tells you which agent is working, which one is waiting for you, and which session you last touched.
 - **Mission control** is a Kanban board of your agents' tasks. It shows what needs your answer, what's queued, running and done. Click any card to read the thread and answer it without leaving Tern.
 
-![Roost panel](docs/panel-0.2.5.png)
+![Roost panel: projects with live status dots, the No project section and Settled](docs/panel-0.5.0.png)
 
 ## Install in one line
 
@@ -44,7 +44,7 @@ A new session takes the title its agent gives itself. Start omp on a task and th
 
 ### Your order, your way
 
-Projects keep the folders you use most on screen; any other folder shows only while a session runs in it. To reorder, right-click a folder, session or project, choose **Move**, then click where it should go.
+Projects keep the folders you use most on screen; any other folder shows only while a session runs in it, in a **No project** section below the projects. A new project joins the end of the list. To reorder, right-click a folder, session or project, choose **Move**, then click where it should go.
 
 Done with a folder? Right-click it › **Remove from Roost**. It leaves its project and its idle sessions are settled (Roost asks first); a session where an agent is working or waiting, or a locked one, keeps running and keeps the folder shown until it ends. Nothing on disk changes.
 
