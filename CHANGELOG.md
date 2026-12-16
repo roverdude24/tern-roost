@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - After a Tern update the panel came back as a blank "Canvas" pane beside (or instead of) Roost. Roost now closes that orphaned pane and redraws its panel in place (kv `panel-pane` remembers which pane was Roost's).
 - Next / previous session moved to `⌥⇧J` / `⌥⇧K`: Tern 0.9.58 claims `⌥K` for itself, which silently dropped *Previous session*.
