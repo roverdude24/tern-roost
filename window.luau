@@ -1651,8 +1651,8 @@ local function stepSession(cx, delta)
 	end
 	switchTo(cx, rows[if at == 0 then 1 else (at - 1 + delta) % #rows + 1].id)
 end
-tern.command({ id = "next", title = "Roost: Next session", icon = "folder", keys = { "alt+j" }, run = function(cx) stepSession(cx, 1) end })
-tern.command({ id = "previous", title = "Roost: Previous session", icon = "folder", keys = { "alt+k" }, run = function(cx) stepSession(cx, -1) end })
+tern.command({ id = "next", title = "Roost: Next session", icon = "folder", keys = { "alt+shift+j" }, run = function(cx) stepSession(cx, 1) end })
+tern.command({ id = "previous", title = "Roost: Previous session", icon = "folder", keys = { "alt+shift+k" }, run = function(cx) stepSession(cx, -1) end })
 for n = 1, 9 do
 	tern.command({ id = "jump-" .. n, title = "Roost: Session " .. n, icon = "folder", keys = { "alt+shift+" .. n }, run = function(cx)
 		local row = allSessions(cx)[n]

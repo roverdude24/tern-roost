@@ -37,7 +37,7 @@ A new session takes the title its agent gives itself. Start omp on a task and th
 
 ### Jump around fast
 
-- **`⌥J` / `⌥K`:** next or previous session.
+- **`⌥⇧J` / `⌥⇧K`:** next or previous session.
 - **`⌥⇧1`–`⌥⇧9`:** jump straight to a session.
 - **Find session** in the header searches every session by name.
 - Hover a folder for one-click **new session**, **new omp session** and **Finder**.
@@ -115,7 +115,7 @@ Mission control needs Node.js and a Board checkout at `~/Developer/vinhlam-board
 
 | Where | What you can do |
 | --- | --- |
-| Keys | `⌘⌥⇧L` show or hide the panel, `⌥J` / `⌥K` next / previous session, `⌥⇧1`–`⌥⇧9` session 1–9 |
+| Keys | `⌘⌥⇧L` show or hide the panel, `⌥⇧J` / `⌥⇧K` next / previous session, `⌥⇧1`–`⌥⇧9` session 1–9 |
 | Header | Mission control, Find session, New session, Add folder to a project, Refresh |
 | Folder (hover) | `+` new session, ✦ new omp session, Finder |
 | Folder (right-click) | New session, New omp session, Reveal in Finder, Move, New worktree session, Delete worktree…, Add to project…, Remove from Roost |
