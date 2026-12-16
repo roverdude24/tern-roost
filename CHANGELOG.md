@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- After a Tern update the panel came back as a blank "Canvas" pane beside (or instead of) Roost. Roost now closes that orphaned pane and redraws its panel in place (kv `panel-pane` remembers which pane was Roost's).
+
 ## 0.5.0
 
 - One way to take a folder out: right-click › *Remove from Roost* on every folder (remote too). It leaves its project and its idle sessions are settled after one confirm; working, waiting and locked sessions keep running and keep the folder shown until they end. Replaces *Unpin folder* and *Remove from project*; *Remove worktree* is now *Delete worktree…*.

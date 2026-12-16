@@ -681,11 +681,24 @@ local function slot(cx)
 	local here = cx.hosts:current().panes
 	local function mine(pane) return cx.session:pane(pane) ~= nil and table.find(here, pane) ~= nil end
 	if slotPane and not mine(slotPane) then slotPane = nil end
-	local found = {}
+	-- A Tern update restarts the canvas hub, leaving our old panel as a blank "Canvas"
+	-- no plugin owns (canvas:list() leaves it out): close it so a fresh panel takes its place.
+	local found, listed = {}, {}
 	for _, canvas in cx.canvas:list() do
+		listed[canvas.pane] = true
 		if isNavigator(canvas) and mine(canvas.pane) then table.insert(found, canvas.pane) end
 	end
+	for _, pane in { slotPane, tonumber(tern.kv.get("panel-pane")) } do
+		local info = not listed[pane] and cx.session:pane(pane)
+		if info and info.block == "tern.canvas" and info.title == "Canvas" then
+			if pane == slotPane then slotPane = nil end
+			cx.layout:close(pane)
+			rendered[pane] = nil
+		end
+	end
 	slotPane = slotPane or found[1]
+	local id = slotPane and tostring(slotPane)
+	if id and id ~= tern.kv.get("panel-pane") then tern.kv.set("panel-pane", id) end
 	for _, pane in found do
 		if pane ~= slotPane then
 			cx.layout:close(pane)
