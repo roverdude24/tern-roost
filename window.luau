@@ -1610,18 +1610,22 @@ local function deleteProject(cx, name)
 	end)
 end
 
--- This Mac's folders only; a remote folder keeps its own + button.
+-- This Mac's folders, or any folder chosen in Finder (added to the project); a remote folder keeps its own + button.
 local function newSessionInProject(cx, name)
 	local project = projectNamed(projectList(), name)
 	if not project then redraw(cx); return end
 	local home, items = Platform.home(), {}
 	for _, key in project.folders do
-		if Folders.isLocal(key) then table.insert(items, { label = Folders.short(key, home), path = key }) end
+		if Folders.isLocal(key) then table.insert(items, { label = Folders.short(key, home), icon = "folder", path = key }) end
 	end
-	if #items == 0 then report(cx, "This project has no folders on this machine.", "No folder") return end
-	if #items == 1 then openIn(cx, items[1].path) return end
-	cx:pick({ items = items, placeholder = "New session in…", icon = "folder", action = "open" }):next(function(item, _err, nextCx)
-		if nextCx and item then openIn(nextCx, item.path) end
+	table.insert(items, { label = "Choose folder in Finder…", icon = "folder-open", group = "Browse", choose = true })
+	cx:pick({ items = items, placeholder = "New session in " .. name .. " in…", icon = "folder", action = "open" }):next(function(item, _err, nextCx)
+		if not nextCx or not item then return end
+		if not item.choose then openIn(nextCx, item.path) return end
+		chooseFolder(nextCx, "Choose a folder for " .. name, function(doneCx, path)
+			if projectOf(projectList(), path) ~= projectNamed(projectList(), name) then addToProject(doneCx, path, name) end
+			openIn(doneCx, path)
+		end)
 	end)
 end
 

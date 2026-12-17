@@ -20,9 +20,11 @@ function View.settledId(node)
 	return type(node) == "string" and node:match("%.z(%d+)%.row$") or nil
 end
 
+-- Tern's own one-line mode: since 0.9.60 its scoped `.sf-text { white-space: pre-wrap }` beats a role's nowrap.
 local function text(key, value, role, props)
 	props = props or {}
 	props.key, props.text, props.role = key, value, role
+	if role ~= "roost.hint" then props.wrap = "none" end
 	return ui.node("text", props)
 end
 
