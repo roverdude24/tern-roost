@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
 - Project `+` (and right-click › *New session in…*) now lists *Choose folder in Finder…*: start a session in any folder, which then joins the project. The list shows even for a one-folder project.
 - Tern 0.9.60 made long folder paths wrap, so a folder row could grow hundreds of pixels tall. Labels are one line again (Tern's own `wrap = "none"`), with the parent path truncated first.
